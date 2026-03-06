@@ -6,40 +6,32 @@ import { base58 } from "@scure/base";
 const privateKey = secp.utils.randomSecretKey();
 
 
-const publicKey = secp.getPublicKey(privateKey, true);
-console.log("private key:", privateKey.toString("hex"));
-console.log("public key:", publicKey.toString("hex"));
-const pubkeysha = sha256(publicKey);
-const pubkeyhash = ripemd160(pubkeysha);
-console.log(pubkeysha);
-console.log(pubkeyhash);
+const publicKey = secp.getPublicKey(privateKey);
 
-const versioned = new Uint8Array(1 + pubkeyhash.length);
-versioned[0] = 0x00;
-versioned.set(pubkeyhash, 1);
-console.log(versioned);
+const hex_privateKey = Buffer.from(privateKey).toString('hex');
 
-let checksumFull = sha256(sha256(versioned));
-console.log(checksumFull);
-checksumFull = checksumFull.slice(0, 4);
+const hex_publicKey = Buffer.from(publicKey).toString('hex');
 
-const finalBytes = new Uint8Array(versioned.length + 4);
-finalBytes.set(versioned);
-finalBytes.set(checksumFull, versioned.length);
-
-const address = base58.encode(finalBytes);
-
-console.log("BItcoin Address:", address);
+const revisioneHash = ripemd160(sha256(publicKey));
 
 
-const message = new TextEncoder().encode("Hello Bitcoin");
 
-const messageHash = sha256(message);
-console.log(messageHash);
+const finalHash = new Uint8Array(revisioneHash.length + 1);
+finalHash[0] = 0;
+finalHash.set(revisioneHash, 1);
 
-const signature = await secp.signAsync(messageHash, privateKey);
-console.log(signature);
+const checksum = sha256(sha256(finalHash));
 
-const isValid = await secp.verifyAsync(signature, messageHash, publicKey);
+const publiAddress = new Uint8Array(finalHash.length + 4);
+publiAddress.set(finalHash);
+publiAddress.set(checksum.slice(0, 4), finalHash.length);
+let final_public = base58.encode(publiAddress);
+console.log("Private Key: ", Buffer.from(privateKey).toString('hex'));
+console.log("Public Key: ", Buffer.from(publicKey).toString('hex'));
+console.log("Public Address: ", final_public);
 
+const message = new TextEncoder().encode("hello");
+const signature = await secp.signAsync(message, privateKey);
+
+const isValid = await secp.verifyAsync(signature, message, publicKey);
 console.log(isValid);
